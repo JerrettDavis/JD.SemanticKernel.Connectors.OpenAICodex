@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
 
 env:
   DOTNET_NOLOGO: true
@@ -101,8 +104,54 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  reconcile-release:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.release.outputs.needed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Determine version (NBGV)
+        uses: dotnet/nbgv@master
+        with:
+          setAllVars: true
+
+      - name: Check release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="v${NBGV_NuGetPackageVersion}"
+          status=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+          case "$status" in
+            200)
+              jq -e --arg tag "$tag" '.tag_name == $tag and (.draft | type == "boolean")' "$RUNNER_TEMP/release.json" >/dev/null
+              if jq -e '.draft == false' "$RUNNER_TEMP/release.json" >/dev/null; then
+                echo "needed=false" >> "$GITHUB_OUTPUT"
+              else
+                echo "needed=true" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            404) echo "needed=true" >> "$GITHUB_OUTPUT" ;;
+            *) cat "$RUNNER_TEMP/release.json" >&2; echo "Release lookup failed: HTTP $status" >&2; exit 1 ;;
+          esac
+
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: reconcile-release
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (needs.reconcile-release.result == 'success' && needs.reconcile-release.outputs.needed == 'true'))
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: production
     permissions:
