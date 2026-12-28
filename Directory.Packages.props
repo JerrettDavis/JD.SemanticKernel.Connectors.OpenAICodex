@@ -6,14 +6,14 @@
 
   <!-- ─── Build infrastructure (applied via Directory.Build.props) ─── -->
   <ItemGroup>
-    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.359" />
+    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.362" />
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
     <PackageVersion Include="Nerdbank.GitVersioning" Version="3.10.94" />
   </ItemGroup>
 
   <!-- ─── Core library ─── -->
   <ItemGroup>
-    <PackageVersion Include="JD.SemanticKernel.Connectors.Abstractions" Version="0.1.111" />
+    <PackageVersion Include="JD.SemanticKernel.Connectors.Abstractions" Version="0.1.113" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.0" />
